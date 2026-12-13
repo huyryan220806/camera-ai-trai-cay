@@ -41,6 +41,7 @@ def prepare(kaggle_root: Path, webcam_root: Path | None, out_root: Path,
             f"Không tìm thấy thư mục Kaggle (train/freshapples, test/rottenbanana, ...) trong {kaggle_root}")
 
     out_root = Path(out_root)
+    shutil.rmtree(out_root, ignore_errors=True)  # chạy lại → làm sạch, không giữ ảnh cũ đã xóa
     counts = {split: {c: 0 for c in CLASS_NAMES} for split in ("train", "val")}
     for split in counts:
         for c in CLASS_NAMES:

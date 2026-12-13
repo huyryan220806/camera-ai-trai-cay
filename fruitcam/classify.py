@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from fruitcam.config import CLS_IMGSZ, CROP_PAD_RATIO
@@ -37,6 +38,24 @@ def crop_with_padding(frame: np.ndarray, box: Box, pad_ratio: float = CROP_PAD_R
     return frame[y1:y2, x1:x2]
 
 
+def to_square(img: np.ndarray) -> np.ndarray:
+    """Đệm viền xám cho ảnh thành hình vuông — để bước CenterCrop của YOLO-cls không cắt mất
+    hai đầu trái chuối (ảnh dài)."""
+    h, w = img.shape[:2]
+    if h == w:
+        return img
+    d = abs(h - w)
+    top, left = (d // 2, 0) if h < w else (0, d // 2)
+    bottom, right = (d - d // 2, 0) if h < w else (0, d - d // 2)
+    return cv2.copyMakeBorder(img, top, bottom, left, right, cv2.BORDER_CONSTANT, value=(114, 114, 114))
+
+
+def _to_numpy(a) -> np.ndarray:
+    if hasattr(a, "cpu"):
+        a = a.cpu().numpy()
+    return np.asarray(a, dtype=float)
+
+
 class FreshnessClassifier:
     def __init__(self, model):
         self.model = model
@@ -44,11 +63,16 @@ class FreshnessClassifier:
     def predict(self, crops: list[np.ndarray]) -> list[Prediction]:
         if not crops:
             return []
-        results = self.model.predict(crops, imgsz=CLS_IMGSZ, verbose=False)
+        results = self.model.predict([to_square(c) for c in crops], imgsz=CLS_IMGSZ, verbose=False)
         preds = []
         for r in results:
-            fruit, state = parse_class_name(r.names[int(r.probs.top1)])
-            preds.append(Prediction(fruit, state, float(r.probs.top1conf)))
+            fruit, _ = parse_class_name(r.names[int(r.probs.top1)])
+            # độ tin cậy tươi/hư = tổng xác suất của trạng thái đó trên cả 3 loại trái
+            state_prob = {"fresh": 0.0, "rotten": 0.0}
+            for idx, p in enumerate(_to_numpy(r.probs.data)):
+                state_prob[parse_class_name(r.names[idx])[1]] += float(p)
+            state = max(state_prob, key=state_prob.get)
+            preds.append(Prediction(fruit, state, state_prob[state]))
         return preds
 
 
@@ -57,4 +81,10 @@ def load_classifier(weights: Path) -> FreshnessClassifier | None:
         return None
     from ultralytics import YOLO
 
-    return FreshnessClassifier(YOLO(str(weights)))
+    try:
+        model = YOLO(str(weights))
+    except Exception as e:  # file tải dở / hỏng
+        raise ValueError(f"File mô hình {weights} bị hỏng hoặc tải chưa xong: {e}") from e
+    if getattr(model, "task", None) != "classify":
+        raise ValueError(f"File {weights} không phải mô hình phân loại (task={model.task}).")
+    return FreshnessClassifier(model)

@@ -36,8 +36,16 @@ def process_frame(frame: np.ndarray, detector: Detector,
     preds: list[Prediction | None] = [None] * len(boxes)
     if classifier is not None and boxes:
         preds = classifier.predict([crop_with_padding(frame, b) for b in boxes])
-    return [Result(b, p.fruit if p else b.fruit, decide_status(p, threshold), p.conf if p else None)
-            for b, p in zip(boxes, preds)]
+    results = []
+    for b, p in zip(boxes, preds):
+        status = decide_status(p, threshold)
+        # classifier chắc chắn → lấy tên trái theo classifier; chưa chắc → ưu tiên tên từ detector
+        if p is not None and (status != "unsure" or b.fruit is None):
+            fruit = p.fruit
+        else:
+            fruit = b.fruit
+        results.append(Result(b, fruit, status, p.conf if p else None))
+    return results
 
 
 def count_results(results: list[Result]) -> dict[str, int]:

@@ -2,14 +2,16 @@
 
 Chạy:  .venv\\Scripts\\streamlit run app.py
 """
+import threading
 import time
+import uuid
 
 import cv2
 import numpy as np
 import streamlit as st
 
 from fruitcam import config as C
-from fruitcam.camera import open_camera, read_frame
+from fruitcam.camera import CameraManager, read_frame_tolerant
 from fruitcam.classify import load_classifier
 from fruitcam.dataset_tools import save_crops
 from fruitcam.detect import detect_by_background, load_yolo_detector
@@ -36,8 +38,22 @@ def get_detector():
 
 
 @st.cache_resource
-def get_classifier(_mtime: float):  # _mtime đổi → nạp lại khi thay file fruit_cls.pt
-    return load_classifier(C.CLASSIFIER_WEIGHTS)
+def get_classifier(mtime: float):  # mtime đổi → nạp lại khi thay file fruit_cls.pt
+    """Trả về (classifier hoặc None, thông báo lỗi hoặc None)."""
+    try:
+        return load_classifier(C.CLASSIFIER_WEIGHTS), None
+    except ValueError as e:
+        return None, str(e)
+
+
+@st.cache_resource
+def get_camera_manager() -> CameraManager:
+    return CameraManager()  # một webcam dùng chung cho mọi tab
+
+
+@st.cache_resource
+def get_infer_lock() -> threading.Lock:
+    return threading.Lock()  # mô hình YOLO không an toàn khi 2 luồng chạy cùng lúc
 
 
 def classifier_mtime() -> float:
@@ -48,27 +64,12 @@ def classifier_mtime() -> float:
 ss = st.session_state
 for key, default in {"running": False, "tally": dict(EMPTY_COUNTS), "last_frame": None,
                      "last_annotated": None, "last_results": [],
-                     "last_counts": dict(EMPTY_COUNTS), "cap": None, "cap_index": None}.items():
+                     "last_counts": dict(EMPTY_COUNTS), "sid": str(uuid.uuid4())}.items():
     ss.setdefault(key, default)
 
-
-def release_camera():
-    if ss.cap is not None:
-        ss.cap.release()
-    ss.cap, ss.cap_index = None, None
-
-
-def ensure_camera(index: int):
-    if ss.cap is not None and ss.cap_index == index:
-        return ss.cap
-    release_camera()
-    ss.cap = open_camera(index)
-    ss.cap_index = index if ss.cap is not None else None
-    return ss.cap
-
-
+cameras = get_camera_manager()
 detector_yolo = get_detector()
-classifier = get_classifier(classifier_mtime())
+classifier, classifier_error = get_classifier(classifier_mtime())
 
 # ---------- thanh bên ----------
 with st.sidebar:
@@ -86,12 +87,14 @@ with st.sidebar:
         ss.running = True
     if c2.button("⏹ Tắt", width="stretch"):
         ss.running = False
-        release_camera()
+        cameras.release(ss.sid)
 
     if detector_yolo is None:
         st.warning("Chưa có models/yolo11n.pt — chỉ dùng được chế độ Nền trơn. "
                    "Chạy: python -m training.download_detector")
-    if classifier is None:
+    if classifier_error:
+        st.error(classifier_error + " Hãy tải lại file rồi bấm R để chạy lại app.")
+    elif classifier is None:
         st.warning("Chưa có mô hình phân loại (models/fruit_cls.pt) — đang chạy chế độ chỉ tìm trái.")
 
     with st.expander("📸 Thu dữ liệu để train thêm"):
@@ -146,21 +149,27 @@ if not ss.running:
     else:
         video_ph.info("Bấm **▶ Bật** ở thanh bên trái để mở webcam.")
 else:
-    cap = ensure_camera(int(cam_index))
+    cap = cameras.acquire(int(cam_index), ss.sid)
     if cap is None:
         ss.running = False
         video_ph.error(f"Không mở được webcam số {cam_index} — kiểm tra dây cắm hoặc chọn số webcam khác.")
     else:
         detector = detector_yolo if mode == "YOLO" else detect_by_background
         fps, prev, prev_counts = 0.0, time.perf_counter(), None
+        infer_lock = get_infer_lock()
         while ss.running:
-            frame = read_frame(cap)
+            if not cameras.is_owner(ss.sid):
+                ss.running = False
+                video_ph.warning("Webcam đang được dùng ở một tab khác — mỗi lúc chỉ dùng một tab.")
+                break
+            frame = read_frame_tolerant(cap)
             if frame is None:
-                release_camera()
+                cameras.release(ss.sid)
                 ss.running = False
                 video_ph.error("Không đọc được webcam — kiểm tra dây cắm hoặc chọn số webcam khác.")
                 break
-            results = process_frame(frame, detector, classifier, threshold)
+            with infer_lock:
+                results = process_frame(frame, detector, classifier, threshold)
             annotated = draw_results(frame, results)
 
             now = time.perf_counter()

@@ -59,3 +59,13 @@ def test_draw_results_label_shifted_left_to_stay_inside_frame():
     out = draw_results(frame, [Result(box, None, "unsure", None)])
     # nhãn "Trái cây · Chưa chắc" rộng hơn 110px → phải dời sang trái, nền vàng phủ tới x=270
     assert (out[53, 270] == (0, 215, 255)).all()  # hàng đệm phía trên chữ
+
+
+class UnsureCls:
+    def predict(self, crops):
+        return [Prediction("orange", "rotten", 0.4) for _ in crops]
+
+
+def test_process_frame_unsure_keeps_detector_fruit_name():
+    r = process_frame(np.zeros((100, 100, 3), np.uint8), lambda f: [B], UnsureCls(), 0.6)
+    assert r == [Result(B, "apple", "unsure", 0.4)]

@@ -5,7 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from fruitcam.classify import crop_with_padding
+from fruitcam.classify import crop_with_padding, to_square
 from fruitcam.config import CLASS_NAMES, WEBCAM_DATA_DIR
 from fruitcam.detect import Box
 
@@ -20,7 +20,7 @@ def save_crops(frame: np.ndarray, boxes: list[Box], class_name: str,
     paths = []
     for i, box in enumerate(boxes):
         path = out_dir / f"{stamp}_{i}.jpg"
-        ok, buf = cv2.imencode(".jpg", crop_with_padding(frame, box))
+        ok, buf = cv2.imencode(".jpg", to_square(crop_with_padding(frame, box)))
         if ok:
             buf.tofile(str(path))  # tofile chịu được đường dẫn có dấu trên Windows
             paths.append(path)
