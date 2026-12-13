@@ -38,15 +38,15 @@ Trình duyệt tự mở. Ở thanh bên trái: chọn **số webcam** (thườn
 
 ## 4. Train mô hình phân loại trên Colab
 
-1. Tạo thư mục `MyDrive/fruitcam/` trên Google Drive, chép vào: `fruitcam/`, `training/`, `data/webcam/`.
+1. Tạo thư mục `MyDrive/camera-ai-trai-cay/` trên Google Drive, chép vào: `fruitcam/`, `training/`, `data/webcam/`.
 2. Mở `training/colab_train.ipynb` bằng Google Colab, chọn GPU **L4**.
 3. Lấy dữ liệu Kaggle bằng **một** trong hai cách:
    - **Cách 1:** tải `kaggle.json` (kaggle.com/settings → API → Create New Token) lên khi notebook hỏi.
    - **Cách 2:** tải zip tay tại
      <https://www.kaggle.com/datasets/sriramr/fruits-fresh-and-rotten-for-classification>
-     (file tên `archive.zip`, ~3,8 GB — upload lâu, nên ưu tiên Cách 1) rồi chép vào `MyDrive/fruitcam/`.
+     (file tên `archive.zip`, ~3,8 GB — upload lâu, nên ưu tiên Cách 1) rồi chép vào `MyDrive/camera-ai-trai-cay/`.
 4. Chạy lần lượt các ô (bỏ qua ô của cách không dùng). Train khoảng 20–30 phút.
-5. Tải `MyDrive/fruitcam/models/fruit_cls.pt` về thư mục `models/` trên laptop rồi tải lại trang app — app tự nạp mô hình mới.
+5. Tải `MyDrive/camera-ai-trai-cay/models/fruit_cls.pt` về thư mục `models/` trên laptop rồi tải lại trang app — app tự nạp mô hình mới.
 
 Ô "Gộp dữ liệu" in số ảnh webcam từng lớp: nếu thấy ⚠️ *KHÔNG thấy thư mục ảnh webcam* thì kiểm tra lại đã chép `data/webcam/` lên Drive chưa.
 
