@@ -1,0 +1,8 @@
+.venv/
+data/
+models/*.pt
+*.pt
+__pycache__/
+.pytest_cache/
+runs/
+.superpowers/
