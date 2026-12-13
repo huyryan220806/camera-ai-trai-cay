@@ -26,7 +26,6 @@ Người xem chính: giảng viên chấm (có thể không rành AI) và cả l
 **Không làm**
 - Loại trái khác ngoài 3 loại trên; mức độ chín; đếm khối lượng.
 - Deploy lên cloud, app điện thoại riêng, dùng camera điện thoại thay webcam, chạy trên Raspberry Pi.
-  (Tùy chọn nếu còn thời gian: **xem** app của laptop trên điện thoại qua cùng Wi-Fi / hotspot — không thêm code.)
 - Tự vẽ bounding box bằng tay cho dữ liệu.
 
 **Thất bại nếu** (dù code "chạy được")
